@@ -1,4 +1,4 @@
-name: Build ZentroTurbo Signed Release APK
+name: Build ZentroTurbo with Custom Logo
 
 on:
   push:
@@ -33,13 +33,17 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Sign, Apply Logo & Build Release APK
+      - name: Sign, Apply Custom Logo & Build Release APK
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          
+          # Find uploaded logo image (any .jpg, .jpeg, .png in root)
+          LOGO_FILE=$(find . -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) | head -n 1)
+          
           PROJECT_DIR=$(find . -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
           cd "$PROJECT_DIR"
           
-          # Generate permanent Release Keystore
+          # 1. Generate permanent Release Keystore
           keytool -genkey -v -keystore app/zentro-turbo.jks -keyalg RSA -keysize 2048 -validity 10000 -alias zentroturbo -storepass turbo1234 -keypass turbo1234 -dname "CN=Arsh Faris, OU=Gaming, O=ZentroTurbo, L=Sariya, S=JH, C=IN"
           
           cat << 'EOF' >> app/build.gradle.kts
@@ -62,15 +66,16 @@ jobs:
           }
           EOF
           
-          # Apply custom logo if logo.png is uploaded
-          LOGO_FILE=$(find /home/runner/work -name "logo.png*" | head -n 1)
+          # 2. Force Apply Custom Logo (remove adaptive icon overrides)
           if [ -n "$LOGO_FILE" ]; then
-            convert "$LOGO_FILE" -resize 512x512! PNG32:/tmp/turbo_logo.png
+            echo "Found and applying logo: $LOGO_FILE"
+            rm -rf app/src/main/res/mipmap-anydpi*
+            rm -f app/src/main/res/drawable/ic_launcher*
+            convert "../$LOGO_FILE" -resize 512x512! PNG32:/tmp/turbo_logo.png
             for dir in app/src/main/res/mipmap-*; do
               cp /tmp/turbo_logo.png "$dir/ic_launcher.png" 2>/dev/null || true
               cp /tmp/turbo_logo.png "$dir/ic_launcher_round.png" 2>/dev/null || true
             done
-            rm -f app/src/main/res/drawable/ic_launcher.xml
           fi
           
           gradle assembleRelease
