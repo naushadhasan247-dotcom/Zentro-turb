@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
           
-          # Find uploaded logo image (any .jpg, .jpeg, .png in root)
+          # Find uploaded logo image
           LOGO_FILE=$(find . -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) | head -n 1)
           
           PROJECT_DIR=$(find . -name "settings.gradle.kts" -exec dirname {} \; | head -n 1)
@@ -66,12 +66,14 @@ jobs:
           }
           EOF
           
-          # 2. Force Apply Custom Logo (remove adaptive icon overrides)
+          # 2. Apply Custom Logo to both drawable and mipmap
           if [ -n "$LOGO_FILE" ]; then
             echo "Found and applying logo: $LOGO_FILE"
             rm -rf app/src/main/res/mipmap-anydpi*
             rm -f app/src/main/res/drawable/ic_launcher*
+            mkdir -p app/src/main/res/drawable app/src/main/res/mipmap-xxxhdpi
             convert "../$LOGO_FILE" -resize 512x512! PNG32:/tmp/turbo_logo.png
+            cp /tmp/turbo_logo.png app/src/main/res/drawable/ic_launcher.png
             for dir in app/src/main/res/mipmap-*; do
               cp /tmp/turbo_logo.png "$dir/ic_launcher.png" 2>/dev/null || true
               cp /tmp/turbo_logo.png "$dir/ic_launcher_round.png" 2>/dev/null || true
@@ -92,3 +94,4 @@ jobs:
           files: |
             /tmp/turbo_release/ZentroTurbo-Release.apk
             /tmp/turbo_release/zentro-turbo.jks
+            
